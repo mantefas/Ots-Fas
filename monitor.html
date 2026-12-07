@@ -221,10 +221,10 @@ function slideSinAsignar(t){
 function slideRanking(){
   const cnt={};
   SEMANA.forEach(h=>{ cnt[h.tec]=(cnt[h.tec]||0)+1; });
-  const tecs=[...new Set((ESTADO.orders||[]).map(o=>o.tec).concat(Object.keys(cnt)))].filter(t=>!OCULTAR.includes(t)&&!oculto(t));
+  const tecs=[...new Set(TECS.concat((ESTADO.orders||[]).map(o=>o.tec),Object.keys(cnt)))].filter(t=>!OCULTAR.includes(t)&&!oculto(t));
   const arr=tecs.map(t=>({t,c:cnt[t]||0})).sort((a,b)=>b.c-a.c);
   const max=Math.max(1,...arr.map(a=>a.c)), med=["🥇","🥈","🥉"];
-  return {html:"<div class=\"h1\">🏆 Ranking de la semana · OTs completadas</div><div class=\"list\" style=\"gap:15.1px\">"
+  return {html:"<div class=\"h1\">🏆 Ranking de "+(function(){ const x=new Date().toLocaleDateString("es-CR",{month:"long"}); return x.charAt(0).toUpperCase()+x.slice(1); })()+" · OTs completadas</div><div class=\"list\" style=\"gap:15.1px\">"
     +arr.map((a,i)=>"<div class=\"rk\"><span class=\"pos\">"+(a.c&&i<3?med[i]:(i+1))+"</span><span class=\"nm\">"+esc(nombreCorto(a.t))+"</span>"
       +"<span class=\"track\"><span class=\"fill\" style=\"display:block;width:"+(a.c/max*100)+"%\"></span></span><span class=\"c\">"+a.c+"</span></div>").join("")+"</div>"};
 }
@@ -293,6 +293,7 @@ function pintarCx(ok){
 }
 function err(t){ document.getElementById("err").textContent=t||""; }
 function tms(x){ const d=x?new Date(x):null; return d&&!isNaN(d)?d.getTime():0; }
+function inicioMes(){ const d=new Date(); d.setDate(1); d.setHours(0,0,0,0); return d.getTime(); }
 function lunes(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d.getTime(); }
 function aCfg(c){
   const o=Object.assign({},CONFIG_DEF);
@@ -312,7 +313,7 @@ function procesar(d,quieto){
   ESTADO={orders:orders,completadas:{}};
   EV_NUEVAS=orders.filter(o=>o.asig&&o.tec!=="Sin asignar").map(o=>({id:o.id,tec:o.tec,activo:o.activo,depto:o.depto,urg:o.urg,tipo:o.re?"reasignada":"nueva",ts:o.asig,d:dias(o.fecha)}));
   const cerr=(d.cerrados||[]).map(c=>({id:c.id,tec:c.tecnico,activo:c.equipo,depto:c.area,ts:tms(c.cerrado)}));
-  const lu=lunes(); SEMANA=cerr.filter(c=>c.ts>=lu);
+  const im=inicioMes(); SEMANA=cerr.filter(c=>c.ts>=im);
   if(quieto){ construir(); return; }
   // Alertas: solo lo ocurrido después de abrir el monitor
   if(!lastSeen) lastSeen=tms(d.ahora)||Date.now();
@@ -357,7 +358,7 @@ setInterval(function(){
   if(tick>=CFG.segSlide){ tick=0; idx=(idx+1)%slides.length; mostrar(idx); }
 },1000);
 setInterval(function(){ construir(); },300000);
-// recarga diaria a las 5:00 (memoria + ranking de la semana)
+// recarga diaria a las 5:00 (memoria + ranking del mes)
 setInterval(function(){ const n=new Date(); if(n.getHours()===5&&n.getMinutes()===0) location.reload(); },60000);
 
 // ═════════ AJUSTE A CUALQUIER PANTALLA (lienzo 16:9 escalado) ═════════
