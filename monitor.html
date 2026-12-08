@@ -67,6 +67,8 @@ html,body{height:100%;overflow:hidden;background:#0B1220;color:#F1F5F9;font-fami
 #alerta.who{font-size:118.8px}
 #alerta .sub{font-size:43.2px;color:#F9A27A;margin:21.6px 0}
 #alerta .list{width:1440px;text-align:left}
+#snd{position:absolute;top:110px;right:40px;z-index:25;display:none;background:#D00000;color:#fff;font-size:30px;font-weight:900;padding:16px 28px;border-radius:16px;box-shadow:0 0 30px #FF1A1A;animation:bl 1.2s infinite}
+#snd.on{display:block}
 #err{position:absolute;bottom:21.6px;left:57.6px;font-size:21.6px;color:#FF4D4D;z-index:5}
 #start{position:absolute;inset:0;background:#0B1220;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:21.6px;z-index:30;cursor:pointer;font-size:32.4px}
 #start b{font-size:64.8px}
@@ -75,7 +77,7 @@ html,body{height:100%;overflow:hidden;background:#0B1220;color:#F1F5F9;font-fami
 .hoy{display:inline-block;margin:10px 0 4px;padding:10px 22px;border-radius:14px;background:#3D1A0C;border:3px solid #F27231;color:#FBC4A6;font-size:30px;font-weight:600;animation:hoyp 2s infinite}
 .hoy b{color:#fff;font-weight:900}
 @keyframes hoyp{50%{box-shadow:0 0 28px #F2723188}}
-
+ 
 .urg{flex-shrink:0;font-size:18px;font-weight:900;padding:3px 12px;border-radius:20px;border:2px solid #FF1A1A;color:#FF4D4D}
 #alerta.ticket{background:radial-gradient(circle,#5A2A0A 0%,#140803 75%)}
 </style>
@@ -92,6 +94,7 @@ html,body{height:100%;overflow:hidden;background:#0B1220;color:#F1F5F9;font-fami
 <div id="bar"><div id="barIn"></div></div>
 <div id="dots"></div>
 <div id="err"></div>
+<div id="snd">🔇 SONIDO DESACTIVADO — tocá la pantalla o presioná OK en el control</div>
 <div id="alerta"></div>
 </div>
 <script>
@@ -100,12 +103,12 @@ const API = "https://script.google.com/macros/s/AKfycbzrx7yGLjSmlt-amGAWufJyN6xJ
 // La clave va en el link del TV (&k=...), no en el código
 const CLAVE = new URLSearchParams(location.search).get("k") || (function(){ try{ return localStorage.getItem("mon_k")||""; }catch(_){ return ""; } })();
 try{ if(CLAVE) localStorage.setItem("mon_k",CLAVE); }catch(_){}
-
+ 
 // Valores por defecto (se reemplazan con la hoja Config › Monitor_...)
 const CONFIG_DEF = {rojoCant:6,rojoDias:7,amaCant:3,amaDias:3,segSlide:12,durAlerta:10,horaIni:6,horaFin:18,
   alertaNueva:true,alertaListo:true,alertaTicket:true,sonidoNueva:3,sonidoListo:6,sonidoTicket:1,volumen:6,
   ranking:true,verCeros:true,ocultos:[],refresco:30};
-
+ 
 // ═════════ SONIDOS ═════════
 const SONIDOS = ["Sin sonido","Ding-dong","Campanita","Aviso aeropuerto","Alarma corta","Sirena","Logro"];
 let _AC=null, VOL=0.6;
@@ -125,6 +128,21 @@ function sonar(n){
     else if(n===6){ [523,659,784].forEach(function(f,i){ tone(f,i*.12,.4); }); [523,659,784,1047].forEach(function(f){ tone(f,.45,1.2,"sine",.18); }); }
   }catch(_){}
 }
+ 
+// ═════════ VOZ ═════════
+function hablar(txt,espera){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    setTimeout(function(){
+      const u=new SpeechSynthesisUtterance(txt);
+      const vs=speechSynthesis.getVoices(), v=vs.find(x=>/^es[-_](CR|MX|US|419)/i.test(x.lang))||vs.find(x=>/^es/i.test(x.lang));
+      if(v) u.voice=v; u.lang=(v&&v.lang)||"es-ES"; u.rate=0.95; u.volume=Math.min(1,Math.max(0.2,VOL+0.3));
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    },espera||1600);
+  }catch(_){}
+}
+function nombre1(t){ return String(t||"").trim().split(/\s+/)[0]||""; }
+try{ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged=function(){}; }catch(_){}
 
 // ═════════ UTILIDADES ═════════
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
@@ -136,7 +154,7 @@ function parseFecha(f){
   const d=new Date(f); return isNaN(d)?null:d;
 }
 const H24 = 24*3600*1000;
-
+ 
 const DEPT = {COCINA:"#F59E0B",BODEGAMP:"#3B82F6",BODEGAPT:"#8B5CF6",POSTRES:"#EC4899",LOGISTICA:"#14B8A6",COMEDOR:"#F97316",DECORACION:"#A78BFA",BATIDOS:"#22D3EE",PILAS:"#84CC16",MANTENIMIENTO:"#6B7280",ETIQUETAS:"#FB923C",ETIQUETASMARMITAS:"#FB923C",SANIDAD:"#34D399",CHEF:"#F43F5E",PASTAS:"#EAB308",DISTRIBUCION:"#0EA5E9",CALIDAD:"#94A3B8",CDA:"#10B981",DH:"#E879F9",ADMINISTRACION:"#64748B"};
 function dcol(a){ return DEPT[String(a||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z]/g,"").toUpperCase()]||"#6B7280"; }
 const COL = {r:"#FF1A1A",y:"#FACC15",g:"#A2C146"};
@@ -144,7 +162,7 @@ const OCULTAR = ["Sin asignar"];
 let TECS = [], CFG = Object.assign({},CONFIG_DEF), ESTADO = null, NUEVAS = {}, EV_NUEVAS = [], SEMANA = [];
 let slides = [], idx = 0, tick = 0, cola = [], alertaHasta = 0, primeraVez = true;
 let lastSeen = +(localStorage.getItem("mon_lastSeen")||0) || 0;
-
+ 
 function dias(f){ const d=parseFecha(f); return d?Math.max(0,Math.floor((Date.now()-d)/864e5)):0; }
 function nombreCorto(t){ const p=t.split(/\s+/); return p.length>1?p[0]+" "+p[1][0]+".":t; }
 function nivel(n,maxD){
@@ -168,7 +186,7 @@ function itemHtml(o,colorDp){
     +"<span class=\"dp\" style=\"color:"+c+";border-color:"+c+"\">"+esc(o.depto)+"</span>"
     +(o.d!=null?"<span class=\"d\" style=\"color:"+dColor(o.d)+"\">"+o.d+" d</span>":"")+"</div>";
 }
-
+ 
 function oculto(t){ return (CFG.ocultos||[]).indexOf(t)>=0; }
 function calcular(){
   const comp=ESTADO.completadas||{}, porTec={};
@@ -180,7 +198,7 @@ function calcular(){
     return {tec:t,lista:l,n:l.length,maxD,niv:nivel(l.length,maxD),nuevas:asignadasHoy(t).length};
   }).sort((a,b)=>"ryg".indexOf(a.niv)-"ryg".indexOf(b.niv)||b.n-a.n);
 }
-
+ 
 function slideResumen(tecs){
   const vis=tecs.filter(t=>!OCULTAR.includes(t.tec));
   const total=vis.reduce((s,t)=>s+t.n,0);
@@ -221,14 +239,14 @@ function slideSinAsignar(t){
 function slideRanking(){
   const cnt={};
   SEMANA.forEach(h=>{ cnt[h.tec]=(cnt[h.tec]||0)+1; });
-  const tecs=[...new Set(TECS.concat((ESTADO.orders||[]).map(o=>o.tec),Object.keys(cnt)))].filter(t=>!OCULTAR.includes(t)&&!oculto(t));
+  const tecs=[...new Set((ESTADO.orders||[]).map(o=>o.tec).concat(Object.keys(cnt)))].filter(t=>!OCULTAR.includes(t)&&!oculto(t));
   const arr=tecs.map(t=>({t,c:cnt[t]||0})).sort((a,b)=>b.c-a.c);
   const max=Math.max(1,...arr.map(a=>a.c)), med=["🥇","🥈","🥉"];
   return {html:"<div class=\"h1\">🏆 Ranking de "+(function(){ const x=new Date().toLocaleDateString("es-CR",{month:"long"}); return x.charAt(0).toUpperCase()+x.slice(1); })()+" · OTs completadas</div><div class=\"list\" style=\"gap:15.1px\">"
     +arr.map((a,i)=>"<div class=\"rk\"><span class=\"pos\">"+(a.c&&i<3?med[i]:(i+1))+"</span><span class=\"nm\">"+esc(nombreCorto(a.t))+"</span>"
       +"<span class=\"track\"><span class=\"fill\" style=\"display:block;width:"+(a.c/max*100)+"%\"></span></span><span class=\"c\">"+a.c+"</span></div>").join("")+"</div>"};
 }
-
+ 
 function construir(){
   if(!ESTADO) return;
   const h0=inicioHoy(); NUEVAS={}; EV_NUEVAS.forEach(n=>{ if(n.ts>=h0) NUEVAS[n.id]=n; });
@@ -253,7 +271,7 @@ function mostrar(i){
   document.body.classList.toggle("alarm",!!(slides[i]&&slides[i].alarm));
   const sl=document.getElementById("s"+i); if(sl) sl.querySelectorAll("[data-count]").forEach(contar);
 }
-
+ 
 // ═════════ ALERTAS ═════════
 function procesarCola(){
   const el=document.getElementById("alerta");
@@ -266,7 +284,7 @@ function procesarCola(){
     el.innerHTML="<div class=\"ic\">🔔</div><div class=\"ti\">"+(re?"OT REASIGNADA":"NUEVA ASIGNACIÓN")+"</div>"
       +"<div class=\"who\">"+esc(a.tec)+"</div><div class=\"sub\">Tenés "+n+" OT"+(n==1?"":"s")+" nueva"+(n==1?"":"s")+" — revisá la PC de OTs</div>"
       +"<div class=\"list\">"+a.items.slice(0,4).map(o=>itemHtml(o)).join("")+(n>4?"<div style=\"font-size:28.1px\">…y "+(n-4)+" más</div>":"")+"</div>";
-    if(enHorario()) sonar(CFG.sonidoNueva);
+    if(enHorario()){ sonar(CFG.sonidoNueva); hablar((re?"O T reasignada para ":(n>1?n+" O T nuevas asignadas para ":"O T nueva asignada para "))+nombre1(a.tec)); }
     alertaHasta=Date.now()+CFG.durAlerta*1000;
   }else if(a.tipo==="ticket"){
     const o=a.o;
@@ -274,17 +292,17 @@ function procesarCola(){
     el.innerHTML="<div class=\"ic\">📥</div><div class=\"ti\">NUEVO TICKET"+(o.urg?" · URGENTE":"")+"</div>"
       +"<div class=\"who\">"+esc(o.depto)+"</div><div class=\"sub\">Sin técnico asignado — revísenlo en la PC de OTs</div>"
       +"<div class=\"list\">"+itemHtml(Object.assign({},o,{d:null}))+"</div>";
-    if(enHorario()) sonar(CFG.sonidoTicket);
+    if(enHorario()){ sonar(CFG.sonidoTicket); hablar("Nuevo ticket"+(o.urg?" urgente":"")+" de "+o.depto+". Sin técnico asignado"); }
     alertaHasta=Date.now()+CFG.durAlerta*1000;
   }else{
     el.className="on listo";
     el.innerHTML="<div class=\"ic\">✅</div><div class=\"ti\">¡OT COMPLETADA!</div><div class=\"who\">"+esc(a.tec)+"</div>"
       +"<div class=\"sub\" style=\"color:#DCEBB0\">cerró la OT #"+esc(a.id)+" · "+esc(a.activo)+"</div>";
-    if(enHorario()) sonar(CFG.sonidoListo);
+    if(enHorario()){ sonar(CFG.sonidoListo); hablar(nombre1(a.tec)+" cerró una O T"); }
     alertaHasta=Date.now()+Math.max(4,Math.round(CFG.durAlerta*0.6))*1000;
   }
 }
-
+ 
 // ═════════ LECTURA DE DATOS (cada N segundos) ═════════
 let ultimoOk=0, timerCarga=null;
 function pintarCx(ok){
@@ -346,7 +364,7 @@ async function cargar(){
   timerCarga=setTimeout(cargar,Math.max(15,CFG.refresco||30)*1000);
 }
 cargar();
-
+ 
 // ═════════ RELOJ Y ROTACIÓN ═════════
 setInterval(function(){
   const _n=new Date(); document.getElementById("hora").textContent=_n.toLocaleTimeString("es-CR",{hour:"2-digit",minute:"2-digit"});
@@ -358,15 +376,14 @@ setInterval(function(){
   if(tick>=CFG.segSlide){ tick=0; idx=(idx+1)%slides.length; mostrar(idx); }
 },1000);
 setInterval(function(){ construir(); },300000);
-// recarga diaria a las 5:00 (memoria + ranking del mes)
-setInterval(function(){ const n=new Date(); if(n.getHours()===5&&n.getMinutes()===0) location.reload(); },60000);
-
+// (sin recarga diaria: recargar la página vuelve a bloquear el audio del navegador; los datos se renuevan solos)
+ 
 // ═════════ AJUSTE A CUALQUIER PANTALLA (lienzo 16:9 escalado) ═════════
 function escalar(){ const k=Math.min(innerWidth/1920,innerHeight/1080), a=document.getElementById("app");
   a.style.transform="scale("+k+")"; a.style.left=((innerWidth-1920*k)/2)+"px"; a.style.top=((innerHeight-1080*k)/2)+"px"; }
 addEventListener("resize",escalar); escalar();
 addEventListener("offline",function(){ pintarCx(false); });
-
+ 
 // ═════════ INICIO ═════════
 async function iniciar(fs){
   const st=document.getElementById("start"); if(st) st.remove();
@@ -377,12 +394,16 @@ async function iniciar(fs){
 }
 document.getElementById("start").onclick=function(){ iniciar(true); };
 if(/[?&]kiosk=1/.test(location.search)) iniciar(false);
-document.addEventListener("click",function(){ try{ ac(); }catch(_){} });
+function desbloquear(){ try{ const c=ac(); if(c.state!=="running") c.resume().then(revisarSonido); }catch(_){} }
+function revisarSonido(){ try{ const ok=_AC&&_AC.state==="running"; document.getElementById("snd").classList.toggle("on",!ok); }catch(_){} }
+["click","touchstart","keydown","pointerdown"].forEach(function(ev){ document.addEventListener(ev,desbloquear,true); });
+setInterval(function(){ try{ ac(); }catch(_){} revisarSonido(); },3000);
 document.addEventListener("keydown",function(e){
   if(!slides.length) return;
   if(e.key==="ArrowRight"){ idx=(idx+1)%slides.length; tick=0; mostrar(idx); }
   if(e.key==="ArrowLeft"){ idx=(idx-1+slides.length)%slides.length; tick=0; mostrar(idx); }
   if(e.key==="Enter"){ alertaHasta=0; procesarCola(); }
+  if(e.key==="p"||e.key==="P"){ sonar(CFG.sonidoNueva||3); hablar("Prueba. O T nueva asignada para Ailyn",1200); err("🔊 Prueba de sonido · audio: "+(_AC?_AC.state:"sin iniciar")+" · horario sonidos "+CFG.horaIni+"–"+CFG.horaFin+" h"+(enHorario()?"":" (AHORA FUERA DE HORARIO)")); }
 });
 </script>
 </body>
