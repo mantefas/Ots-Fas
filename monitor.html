@@ -88,7 +88,7 @@ html,body{height:100%;overflow:hidden;background:#0B1220;color:#F1F5F9;font-fami
 <div id="top">
   <div class="t">ÓRDENES DE TRABAJO · <span>FAS</span></div>
   <div id="clock"><span id="fecha" style="font-size:28px;font-weight:600;color:#CBD5E1"></span><span id="hora">--:--</span></div>
-  <div id="sync"><i id="dot"></i><span id="syncTx">Conectando…</span></div>
+  <div id="sync"><span id="sndTx" style="font-weight:800;margin-right:18px"></span><i id="dot"></i><span id="syncTx">Conectando…</span></div>
 </div>
 <div id="stage"></div>
 <div id="bar"><div id="barIn"></div></div>
@@ -395,7 +395,12 @@ async function iniciar(fs){
 document.getElementById("start").onclick=function(){ iniciar(true); };
 if(/[?&]kiosk=1/.test(location.search)) iniciar(false);
 function desbloquear(){ try{ const c=ac(); if(c.state!=="running") c.resume().then(revisarSonido); }catch(_){} }
-function revisarSonido(){ try{ const ok=_AC&&_AC.state==="running"; document.getElementById("snd").classList.toggle("on",!ok); }catch(_){} }
+function revisarSonido(){ try{ const ok=_AC&&_AC.state==="running"; document.getElementById("snd").classList.toggle("on",!ok);
+  const t=document.getElementById("sndTx");
+  if(!ok){ t.textContent="🔇 Sin sonido"; t.style.color="#FF4D4D"; }
+  else if(!enHorario()){ t.textContent="🌙 Sonido en pausa (fuera de horario "+CFG.horaIni+"–"+CFG.horaFin+" h)"; t.style.color="#FACC15"; }
+  else { t.textContent="🔊 Sonido activo"; t.style.color="#A2C146"; }
+}catch(_){} }
 ["click","touchstart","keydown","pointerdown"].forEach(function(ev){ document.addEventListener(ev,desbloquear,true); });
 setInterval(function(){ try{ ac(); }catch(_){} revisarSonido(); },3000);
 document.addEventListener("keydown",function(e){
