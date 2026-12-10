@@ -304,11 +304,14 @@ function procesarCola(){
 }
  
 // ═════════ LECTURA DE DATOS (cada N segundos) ═════════
-let ultimoOk=0, timerCarga=null;
+let ultimoOk=0, timerCarga=null, inicioCarga=0, ctlCarga=null;
 function pintarCx(ok){
   document.getElementById("dot").className=ok?"ok":"";
   document.getElementById("syncTx").textContent=ok?"En vivo":"Sin conexión — mostrando últimos datos";
 }
+// Vigilante: si pasan 90 s sin datos nuevos deja de decir "En vivo" y reintenta.
+const T0=Date.now();
+setInterval(function(){ if(Date.now()-(ultimoOk||T0)>Math.max(90,(CFG.refresco||30)*2+30)*1000){ pintarCx(false); if(Date.now()-inicioCarga>25000) cargar(); } },10000);
 function err(t){ document.getElementById("err").textContent=t||""; }
 function tms(x){ const d=x?new Date(x):null; return d&&!isNaN(d)?d.getTime():0; }
 function inicioMes(){ const d=new Date(); d.setDate(1); d.setHours(0,0,0,0); return d.getTime(); }
@@ -349,18 +352,24 @@ function procesar(d,quieto){
 }
 async function cargar(){
   clearTimeout(timerCarga);
+  if(ctlCarga) try{ ctlCarga.abort(); }catch(_){}
+  const ctl=ctlCarga=new AbortController(); inicioCarga=Date.now();
+  const corte=setTimeout(function(){ ctl.abort(); },20000);   // si el servidor no responde en 20 s, se corta y reintenta
   try{
     if(!CLAVE) throw new Error("Falta la clave del monitor en el link (&k=...)");
-    const r=await fetch(API+"?monitor=1&k="+encodeURIComponent(CLAVE)+"&t="+Date.now());
+    const r=await fetch(API+"?monitor=1&k="+encodeURIComponent(CLAVE)+"&t="+Date.now(),{signal:ctl.signal,cache:"no-store"});
     const d=await r.json();
     if(!d.ok) throw new Error(d.error==="clave"?"Clave del monitor incorrecta":d.error);
     procesar(d); ultimoOk=Date.now(); pintarCx(true); err("");
     try{ localStorage.setItem("mon_cache",JSON.stringify(d)); }catch(_){}
   }catch(e){
     if(!ESTADO){ try{ const c=JSON.parse(localStorage.getItem("mon_cache")); if(c) procesar(c,true); }catch(_){} }
-    if(Date.now()-ultimoOk>60000) pintarCx(false);
-    err("⚠ "+e.message);
+    if(Date.now()-ultimoOk>Math.max(60,(CFG.refresco||30)*2)*1000) pintarCx(false);
+    if(ctl!==ctlCarga) return;                       // una carga más nueva tomó el relevo
+    err("⚠ "+(e.name==="AbortError"?"El servidor tardó demasiado, reintentando…":e.message));
   }
+  clearTimeout(corte);
+  if(ctl!==ctlCarga) return;
   timerCarga=setTimeout(cargar,Math.max(15,CFG.refresco||30)*1000);
 }
 cargar();
